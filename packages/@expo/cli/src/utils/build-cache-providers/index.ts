@@ -12,6 +12,8 @@ import { ensureDependenciesAsync } from '../../start/doctor/dependencies/ensureD
 import { CommandError } from '../errors';
 import { moduleNameIsDirectFileReference, moduleNameIsPackageReference } from './helpers';
 
+let warnedAboutHyperbuildTrust = false;
+
 export const resolveBuildCacheProvider = async (
   provider: Required<ExpoConfig>['buildCacheProvider'] | undefined,
   projectRoot: string
@@ -51,7 +53,28 @@ export const resolveBuildCacheProvider = async (
   }
 
   if (typeof provider === 'object' && typeof provider.plugin === 'string') {
-    const plugin = resolvePluginFunction(projectRoot, provider.plugin);
+    let reference = provider.plugin;
+    if (reference === 'rn-hyperbuild/expo') {
+      if (provider.options?.trusted !== true) {
+        if (!warnedAboutHyperbuildTrust) {
+          warnedAboutHyperbuildTrust = true;
+          Log.warn(
+            'Skipped rn-hyperbuild/expo because it runs local build commands. Set options.trusted to true only if you trust the project and cache writers.'
+          );
+        }
+        return;
+      }
+      // This provider executes local graph commands. Resolve the package export
+      // before the generic resolver can pick up a same-named project file.
+      try {
+        reference = require.resolve(reference, { paths: [projectRoot] });
+      } catch {
+        throw new CommandError(
+          'Cannot resolve rn-hyperbuild/expo. Install a verified local tarball with the Expo export in a non-workspace parent directory or remove the build cache provider.'
+        );
+      }
+    }
+    const plugin = resolvePluginFunction(projectRoot, reference);
 
     return { plugin, options: provider.options };
   }

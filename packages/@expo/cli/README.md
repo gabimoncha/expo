@@ -108,6 +108,59 @@ Then you can run it and visit `chrome://inspect/#devices` in Chrome, and press *
 - Also unlike the global Expo CLI we can assume that node modules are always installed since this CLI should be used via a project's local **node_modules** folder.
   - This means we can't perform operations that upgrade the `expo` package as these may kill the running process. Features that need this pattern (like `expo upgrade`) should live in standalone global tools.
 
+## Granular debug build cache
+
+You can use the optional `rn-hyperbuild/expo` provider for local debug builds.
+This integration supports a **verified local tarball only**. The package is
+unpublished. Do not install it by name from a registry. Put Bun on your PATH.
+In a dedicated non-workspace parent directory of the app, install the archive
+from a trusted source.
+
+```sh
+npm install --offline --ignore-scripts --no-audit --no-fund ./rn-hyperbuild-0.1.0.tgz
+```
+
+Keep the app's own standalone npm v3 lockfile limited to integrity-pinned
+HTTPS packages. A local file dependency in the app disables reuse.
+
+Only enable this for trusted projects and cache writers. Graph commands run as
+your user and can replace output directories. Add this to your static **app.json**.
+
+```json
+{
+  "expo": {
+    "buildCacheProvider": {
+      "plugin": "rn-hyperbuild/expo",
+      "options": { "trusted": true }
+    }
+  }
+}
+```
+
+Set `HYPERBUILD_CACHE` to an absolute directory outside the project. Follow the
+package README to define an `app` target in **hyperbuild.android.json** or
+**hyperbuild.ios.json**. The plugin checks each declared build step. Expo
+installs and launches the resulting artifact. Use a universal debug APK
+(`npx expo run:android --all-arch --variant debug --port 8081`) or a Debug
+Simulator app with an explicit scheme. Unsupported profiles use the local
+build. Remove the setting to disable the provider.
+
+To check package resolution, run this from your app with the built CLI.
+
+```sh
+node <<'EOF'
+const assert = require('node:assert/strict');
+const fromExpo = require('node:module').createRequire(require.resolve('expo/package.json'));
+const { resolveBuildCacheProvider } = fromExpo('@expo/cli/build/src/utils/build-cache-providers/index');
+const config = require('./app.json').expo.buildCacheProvider;
+resolveBuildCacheProvider(config, process.cwd()).then(provider => {
+  assert.equal(provider.plugin, require('rn-hyperbuild/expo'));
+  assert.equal(typeof provider.plugin.calculateFingerprintHash, 'function');
+  assert.equal(provider.options.trusted, true);
+});
+EOF
+```
+
 ## Testing
 
 There are three testing scripts:

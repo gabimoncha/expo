@@ -117,7 +117,7 @@ In a dedicated non-workspace parent directory of the app, install the archive
 from a trusted source.
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund ./rn-hyperbuild-0.1.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund ./rn-hyperbuild-0.2.0.tgz
 ```
 
 Keep the app's own standalone npm v3 lockfile limited to integrity-pinned
@@ -144,6 +144,15 @@ installs and launches the resulting artifact. Use a universal debug APK
 (`npx expo run:android --all-arch --variant debug --port 8081`) or a Debug
 Simulator app with an explicit scheme. Unsupported profiles use the local
 build. Remove the setting to disable the provider.
+
+For apps with local Expo modules and TurboModules, include each module's
+native sources, JavaScript specs, configuration and resources in the graph.
+An edit to a screen served by Metro can reuse the debug binary. A spec edit
+must invalidate Codegen and its native dependents. Verify both cases before
+sharing a cache. The provider uses local storage only. The standalone graph
+CLI supports mutual TLS. For a separate Release graph, include the bundled
+JavaScript, assets, build configuration and signing identity in the inputs.
+Keep signing keys outside the graph and its outputs.
 
 To check package resolution, run this from your app with the built CLI.
 
